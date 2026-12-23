@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Sharma Sweets // Interactive Sundae Builder</title>
+  <style>
+    :root {
+      --bg: #120d0a;
+      --panel: #1b1410;
+      --panel-2: #241b15;
+      --ink: #f7efe6;
+      --muted: rgba(247, 239, 230, 0.72);
+      --accent: #e59a59;
+      --line: rgba(247, 239, 230, 0.14);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      background: var(--bg); color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .app { display: grid; grid-template-columns: 1fr 400px; min-height: 100vh; }
+    @media (max-width: 900px) { .app { grid-template-columns: 1fr; } }
+
+    .stage {
+      position: relative; display: flex; flex-direction: column; justify-content: space-between;
+      padding: calc(24px + var(--safe-top)) 20px 22px; min-height: 78vh; overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 46%, rgba(229, 154, 89, 0.22), rgba(14, 10, 8, 0.98) 74%);
+    }
+    .topbar {
+      position: relative; z-index: 3; display: flex; align-items: center;
+      justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+    .brand-kicker { font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); }
+    .brand { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.5rem, 4.2vw, 2.2rem); font-weight: 700; line-height: 1.05; }
+    .badge {
+      font-size: 12px; padding: 7px 13px; border-radius: 999px;
+      background: rgba(27, 20, 16, 0.92); border: 1px solid rgba(229, 154, 89, 0.45); color: var(--accent);
+    }
+
+    .sundae-svg-wrap {
+      position: relative; z-index: 2; margin: 10px auto;
+      width: min(360px, 90vw); height: 440px;
+      display: flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 28px 46px rgba(0, 0, 0, 0.78));
+    }
+    .sundae-svg-wrap svg { width: 100%; height: 100%; overflow: visible; }
+
+    .anim-layer {
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      transition: transform 420ms cubic-bezier(0.22, 1.25, 0.36, 1), opacity 280ms ease;
+    }
+    .is-hidden-layer { opacity: 0; transform: translateY(-34px) scale(0.84); }
+    .is-shown-layer { opacity: 1; transform: translateY(0) scale(1); }
+
+    .panel {
+      background: var(--panel); border-left: 1px solid var(--line);
+      padding: 20px 20px calc(24px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 16px;
+    }
+    @media (max-width: 900px) { .panel { border-left: 0; border-top: 1px solid var(--line); } }
+    .panel-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+    .price { font-size: 1.45rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .group-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 8px; }
+    .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .opt {
+      text-align: left; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--panel-2); color: var(--ink); cursor: pointer; min-height: 44px;
+    }
+    .opt.is-active { border-color: var(--accent); background: rgba(229, 154, 89, 0.18); }
+    .opt small { display: block; color: var(--muted); margin-top: 2px; }
+    .cta {
+      margin-top: auto; width: 100%; padding: 14px; border: 0; border-radius: 12px;
+      background: var(--accent); color: #16100c; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-backdrop.is-open { display: flex; }
+    .modal { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+    .mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+    .input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); margin-bottom: 12px; }
+    .confirmation { display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(229,154,89,0.14); border: 1px solid rgba(229,154,89,0.42); font-size: 13px; }
+    .confirmation.is-visible { display: block; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="stage">
+      <div class="topbar">
+        <div>
+          <div class="brand-kicker">Since 1965 &bull; Sundae Bar</div>
+          <div class="brand">Sharma Sweets</div>
+        </div>
+        <div class="badge" id="summary-pill">Berry Swirl</div>
+      </div>
+
+      <div class="sundae-svg-wrap" aria-live="polite">
+        <svg viewBox="0 0 360 440" role="img" aria-label="Interactive sundae glass">
+          <defs>
+            <linearGradient id="glassBody" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28" />
+              <stop offset="18%" stop-color="#ffffff" stop-opacity="0.06" />
+              <stop offset="82%" stop-color="#ffffff" stop-opacity="0.05" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0.24" />
+            </linearGradient>
+            <radialGradient id="berryGrad" cx="35%" cy="28%" r="72%">
+              <stop offset="0%" stop-color="#ff9db2" />
+              <stop offset="62%" stop-color="#d84363" />
+              <stop offset="100%" stop-color="#6e1629" />
+            </radialGradient>
+            <radialGradient id="cookieGrad" cx="35%" cy="28%" r="72%">
+              <stop offset="0%" stop-color="#fffaf2" />
+              <stop offset="70%" stop-color="#d8c6b2" />
+              <stop offset="100%" stop-color="#8b745f" />
+            </radialGradient>
+            <clipPath id="bowlClip">
+              <path d="M 88 188 L 272 188 Q 268 320 180 332 Q 92 320 88 188 Z" />
+            </clipPath>
+          </defs>
+
+          <!-- Base scoop (inside bowl clip) -->
+          <g clip-path="url(#bowlClip)">
+            <ellipse cx="180" cy="272" rx="88" ry="56" fill="#e7d7c5" />
+            <g id="svg-crunch" class="anim-layer is-hidden-layer">
+              <rect x="96" y="242" width="168" height="16" rx="8" fill="#9c5a24" />
+              <circle cx="125" cy="248" r="5" fill="#5d3110" />
+              <circle cx="162" cy="252" r="6" fill="#cf8644" />
+              <circle cx="204" cy="247" r="5" fill="#5d3110" />
+              <circle cx="240" cy="251" r="6" fill="#cf8644" />
+            </g>
+          </g>
+
+          <!-- Top scoop -->
+          <g id="svg-scoop-group" class="anim-layer is-shown-layer">
+            <path id="svg-scoop-path" d="M 96 206 C 96 138, 264 138, 264 206 C 264 234, 96 234, 96 206 Z" fill="url(#berryGrad)" />
+            <g id="svg-cookie-chunks" style="display:none" fill="#2c170f">
+              <circle cx="136" cy="178" r="10" />
+              <circle cx="188" cy="166" r="13" />
+              <circle cx="226" cy="190" r="9" />
+            </g>
+            <!-- Drizzle ribbons -->
+            <g id="svg-drizzle" class="anim-layer is-hidden-layer" fill="none" stroke-linecap="round" stroke-width="8">
+              <path id="drizzle-stroke-1" d="M 122 162 Q 146 196 132 224" stroke="#36160b" />
+              <path id="drizzle-stroke-2" d="M 176 154 Q 192 198 178 228" stroke="#36160b" />
+              <path id="drizzle-stroke-3" d="M 228 164 Q 212 198 224 224" stroke="#36160b" />
+            </g>
+          </g>
+
+          <!-- Whipped cream + cherry -->
+          <g id="svg-cream" class="anim-layer is-hidden-layer">
+            <path d="M 124 156 C 122 124, 154 114, 180 112 C 206 114, 238 124, 236 156 Z" fill="#fffaf4" />
+            <circle cx="180" cy="100" r="15" fill="#c81432" />
+            <path d="M 180 86 Q 194 68 206 72" stroke="#4a2e1b" stroke-width="3.5" fill="none" stroke-linecap="round" />
+          </g>
+
+          <!-- Glass bowl, stem, base -->
+          <path d="M 88 188 L 272 188 Q 268 320 180 332 Q 92 320 88 188 Z" fill="url(#glassBody)" stroke="rgba(255,255,255,0.45)" stroke-width="2.5" />
+          <rect x="167" y="332" width="26" height="58" rx="4" fill="url(#glassBody)" />
+          <ellipse cx="180" cy="396" rx="74" ry="11" fill="url(#glassBody)" stroke="rgba(255,255,255,0.32)" stroke-width="1.5" />
+        </svg>
+      </div>
+
+      <div class="topbar">
+        <small style="color:var(--muted)">Sharma Sweets &bull; SVG clipped builder</small>
+        <small id="status-note" style="color:var(--accent)">Ready</small>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-head">
+        <div>
+          <div style="font-weight:700;font-size:1.15rem;">Sharma Sweets Sundae</div>
+          <small style="color:var(--muted)">Tap options to animate</small>
+        </div>
+        <div class="price" id="total-price">$14.00</div>
+      </div>
+
+      <div>
+        <div class="group-title">Scoop</div>
+        <div class="options" id="scoop-options">
+          <button type="button" class="opt is-active" data-group="scoop" data-value="berry" data-price="0">Berry Swirl<small>Included</small></button>
+          <button type="button" class="opt" data-group="scoop" data-value="cookie" data-price="1.5">Cookies &amp; Cream<small>+$1.50</small></button>
+        </div>
+      </div>
+
+      <div>
+        <div class="group-title">Drizzle</div>
+        <div class="options" id="drizzle-options">
+          <button type="button" class="opt is-active" data-group="drizzle" data-value="none" data-label="None" data-price="0">None<small>$0.00</small></button>
+          <button type="button" class="opt" data-group="drizzle" data-value="choco" data-label="Hot Fudge" data-price="2.0">Hot Fudge<small>+$2.00</small></button>
+          <button type="button" class="opt" data-group="drizzle" data-value="caramel" data-label="Salted Caramel" data-price="2.0">Salted Caramel<small>+$2.00</small></button>
+        </div>
+      </div>
+
+      <div>
+        <div class="group-title">Crunch</div>
+        <div class="options" id="crunch-options">
+          <button type="button" class="opt is-active" data-group="crunch" data-value="off" data-price="0">Classic<small>$0.00</small></button>
+          <button type="button" class="opt" data-group="crunch" data-value="on" data-price="1.75">Waffle Bits<small>+$1.75</small></button>
+        </div>
+      </div>
+
+      <div>
+        <div class="group-title">Toppings</div>
+        <div class="options" id="topping-options">
+          <button type="button" class="opt is-active" data-group="cream" data-value="off" data-price="0">No Cream<small>$0.00</small></button>
+          <button type="button" class="opt" data-group="cream" data-value="on" data-price="3.25">Whipped + Cherry<small>+$3.25</small></button>
+        </div>
+      </div>
+
+      <button type="button" class="cta" id="open-checkout">Continue</button>
+    </aside>
+  </div>
+
+  <div class="modal-backdrop" id="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <h2 id="modal-title" style="margin:0 0 6px;">How should we get it to you?</h2>
+      <div class="mode-row">
+        <button type="button" class="opt is-active" data-mode="Pickup">Pickup<small>Ready in 10 min</small></button>
+        <button type="button" class="opt" data-mode="Delivery">Delivery<small>Chilled courier</small></button>
+      </div>
+      <input class="input" id="addr-input" type="text" placeholder="Enter pickup note or street address" />
+      <div class="confirmation" id="order-confirmation" role="status" aria-live="polite"></div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="opt" style="flex:1;text-align:center;" id="close-modal">Cancel</button>
+        <button type="button" class="cta" style="flex:2;margin-top:0;" id="confirm-order">Confirm Order</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const state = {
+        scoop: { value: 'berry', price: 0, label: 'Berry Swirl' },
+        drizzle: { value: 'none', price: 0, label: 'None' },
+        crunch: { value: 'off', price: 0 },
+        cream: { value: 'off', price: 0 },
+        mode: 'Pickup'
+      };
+      const basePrice = 14.0;
+
+      const scoopPath = document.getElementById('svg-scoop-path');
+      const cookieChunks = document.getElementById('svg-cookie-chunks');
+      const drizzleGroup = document.getElementById('svg-drizzle');
+      const crunchGroup = document.getElementById('svg-crunch');
+      const creamGroup = document.getElementById('svg-cream');
+      const strokes = [
+        document.getElementById('drizzle-stroke-1'),
+        document.getElementById('drizzle-stroke-2'),
+        document.getElementById('drizzle-stroke-3')
+      ];
+      const priceEl = document.getElementById('total-price');
+      const pillEl = document.getElementById('summary-pill');
+      const noteEl = document.getElementById('status-note');
+
+      function setLayerVisible(el, show) {
+        el.classList.toggle('is-shown-layer', show);
+        el.classList.toggle('is-hidden-layer', !show);
+      }
+
+      function render() {
+        const isCookie = state.scoop.value === 'cookie';
+        scoopPath.setAttribute('fill', isCookie ? 'url(#cookieGrad)' : 'url(#berryGrad)');
+        cookieChunks.style.display = isCookie ? 'block' : 'none';
+
+        const hasDrizzle = state.drizzle.value !== 'none';
+        const strokeColor = state.drizzle.value === 'caramel' ? '#df8928' : '#36160b';
+        strokes.forEach((s) => s.setAttribute('stroke', strokeColor));
+        setLayerVisible(drizzleGroup, hasDrizzle);
+        setLayerVisible(crunchGroup, state.crunch.value === 'on');
+        setLayerVisible(creamGroup, state.cream.value === 'on');
+
+        const total = basePrice + state.scoop.price + state.drizzle.price + state.crunch.price + state.cream.price;
+        priceEl.textContent = '$' + total.toFixed(2);
+        pillEl.textContent = state.scoop.label + (hasDrizzle ? ' + ' + state.drizzle.label : '');
+      }
+
+      document.querySelectorAll('.opt[data-group]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const group = btn.dataset.group;
+          btn.parentElement.querySelectorAll('.opt').forEach((b) => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          const price = parseFloat(btn.dataset.price || '0') || 0;
+          if (group === 'scoop') {
+            state.scoop = { value: btn.dataset.value, price, label: btn.firstChild.textContent.trim() };
+          } else if (group === 'drizzle') {
+            state.drizzle = { value: btn.dataset.value, price, label: btn.dataset.label || btn.dataset.value };
+          } else {
+            state[group] = { value: btn.dataset.value, price };
+          }
+          noteEl.textContent = 'Updated: ' + group;
+          render();
+        });
+      });
+
+      const modal = document.getElementById('checkout-modal');
+      const addrInput = document.getElementById('addr-input');
+      const confirmationEl = document.getElementById('order-confirmation');
+      const closeModal = () => modal.classList.remove('is-open');
+
+      document.getElementById('open-checkout').addEventListener('click', () => {
+        confirmationEl.classList.remove('is-visible');
+        modal.classList.add('is-open');
+      });
+      document.getElementById('close-modal').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+      modal.querySelectorAll('.opt[data-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          modal.querySelectorAll('.opt[data-mode]').forEach((b) => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          state.mode = btn.dataset.mode;
+        });
+      });
+      document.getElementById('confirm-order').addEventListener('click', () => {
+        const note = addrInput.value.trim();
+        const summary = state.mode + ' confirmed (' + priceEl.textContent + ')' + (note ? ' — ' + note : '');
+        noteEl.textContent = summary;
+        confirmationEl.textContent = summary;
+        confirmationEl.classList.add('is-visible');
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>
